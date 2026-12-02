@@ -1,6 +1,7 @@
 import { extractFiles } from "./processor";
 import { buildCsv, csvFilename } from "./csv";
 import { CSV_HEADERS, type FileResult, type ScheduleRecord } from "./types";
+import { getTeamNameOptions, resolveTeamName, type TeamNameOption } from "./team-names";
 import "./style.css";
 
 const app = document.querySelector<HTMLDivElement>("#app");
@@ -9,6 +10,7 @@ if (!app) throw new Error("App root element is missing.");
 let records: ScheduleRecord[] = [];
 let fileResults: FileResult[] = [];
 let customEventName = "";
+let teamNameCorrections = new Map<string, string>();
 let busy = false;
 
 function escapeHtml(value: string): string {
@@ -24,10 +26,26 @@ function escapeHtml(value: string): string {
   });
 }
 
+function updateTeamNameDisplay(teamNumber: string, value: string, edited: boolean): void {
+  document.querySelectorAll<HTMLElement>(".team-name-cell").forEach((cell) => {
+    if (cell.dataset.teamNumber === teamNumber) cell.textContent = value;
+  });
+  document.querySelectorAll<HTMLElement>(".team-editor-row").forEach((row) => {
+    if (row.dataset.teamNumber !== teamNumber) return;
+    row.classList.toggle("is-edited", edited);
+    const indicator = row.querySelector<HTMLElement>(".team-edited-indicator");
+    if (indicator) indicator.textContent = edited ? "Edited" : "Source name";
+    const resetButton = row.querySelector<HTMLButtonElement>(".team-reset-button");
+    if (resetButton) resetButton.disabled = !edited;
+  });
+  const resetAllButton = document.querySelector<HTMLButtonElement>("#reset-all-team-names");
+  if (resetAllButton) resetAllButton.disabled = teamNameCorrections.size === 0;
+}
+
 function render(): void {
   const errorCount = fileResults.filter((file) => file.status === "error").length;
   const skippedCount = fileResults.filter((file) => file.status === "skipped").length;
-  const teamCount = new Set(records.map((record) => record.teamNumber)).size;
+  const teamOptions = getTeamNameOptions(records);
   app!.innerHTML = `
     <main class="shell">
       <header class="topbar">
@@ -52,7 +70,7 @@ function render(): void {
         <span class="file-hint">PDF · XLSX · ZIP</span>
       </section>
       <div class="privacy-note"><span class="lock">⌑</span> Files stay on this device. Nothing is uploaded to a server.</div>
-      ${fileResults.length ? renderResults(errorCount, skippedCount, teamCount) : renderGuide()}
+      ${fileResults.length ? renderResults(errorCount, skippedCount, teamOptions) : renderGuide()}
       <footer><span>ORTOP to FIRST® Event Hub</span><span>Private by design <b>·</b> CSV export</span></footer>
     </main>`;
 
@@ -80,6 +98,28 @@ function render(): void {
       cell.textContent = displayedEventName || records[index].eventName;
     });
   });
+  document.querySelectorAll<HTMLInputElement>(".team-name-input").forEach((input) => {
+    input.addEventListener("input", () => {
+      const teamNumber = input.dataset.teamNumber;
+      if (teamNumber === undefined) return;
+      const sourceName = teamOptions.find((team) => team.teamNumber === teamNumber)?.sourceName ?? "";
+      if (input.value === sourceName) teamNameCorrections.delete(teamNumber);
+      else teamNameCorrections.set(teamNumber, input.value);
+      updateTeamNameDisplay(teamNumber, input.value, teamNameCorrections.has(teamNumber));
+    });
+  });
+  document.querySelectorAll<HTMLButtonElement>(".team-reset-button").forEach((button) => {
+    button.addEventListener("click", () => {
+      const teamNumber = button.dataset.teamNumber;
+      if (teamNumber === undefined) return;
+      teamNameCorrections.delete(teamNumber);
+      render();
+    });
+  });
+  document.querySelector<HTMLButtonElement>("#reset-all-team-names")?.addEventListener("click", () => {
+    teamNameCorrections.clear();
+    render();
+  });
 }
 
 function renderGuide(): string {
@@ -95,7 +135,7 @@ function renderGuide(): string {
     </section>`;
 }
 
-function renderResults(errors: number, skipped: number, teams: number): string {
+function renderResults(errors: number, skipped: number, teams: TeamNameOption[]): string {
   const fileRows = fileResults
     .map(
       (file) => `<div class="file-row">
@@ -111,7 +151,7 @@ function renderResults(errors: number, skipped: number, teams: number): string {
       (record) => `<tr>
         <td class="event-name-cell">${escapeHtml(customEventName.trim() || record.eventName)}</td><td><span class="type-pill">${escapeHtml(record.type)}</span></td>
         <td>${escapeHtml(record.date)}</td><td>${escapeHtml(record.startTime)}</td><td>${escapeHtml(record.endTime)}</td>
-        <td>${escapeHtml(record.location)}</td><td class="team-number">${escapeHtml(record.teamNumber)}</td><td>${escapeHtml(record.teamName)}</td>
+        <td>${escapeHtml(record.location)}</td><td class="team-number">${escapeHtml(record.teamNumber)}</td><td class="team-name-cell" data-team-number="${escapeHtml(record.teamNumber)}">${escapeHtml(resolveTeamName(record, teamNameCorrections))}</td>
       </tr>`,
     )
     .join("");
@@ -157,21 +197,39 @@ function renderResults(errors: number, skipped: number, teams: number): string {
             </li>
             <li>
               <strong>Correct team names if needed.</strong>
-              If Event Hub reports an invalid team name, the source schedule may be out of date.
-              In a spreadsheet editor, find each affected team by team number and change its
-              <em>Team Name</em> cells on every row—including practice and all official matches—
-              to the exact spelling shown in Event Hub. Save or download as CSV (not XLSX), then
-              use <em>Change File</em> to select the edited CSV.
+              If validation shows <em>invalid team name</em>, find that team by its number in the
+              editor below and correct the spelling to match Event Hub exactly. The correction
+              applies to every row for that team, including practice, official matches, and judging.
+              Download the corrected CSV with <em>Export CSV</em>, then use <em>Change File</em> in
+              Event Hub to select it.
             </li>
             <li>
               <strong>Finish the import.</strong>
-              Do not click <em>Import</em> while red validation errors remain. Once they are clear,
-              click <em>Import</em>, inspect the preview, click <em>Set Schedule</em>, and confirm
-              the success message and schedule.
+              Do not proceed while red validation errors remain. Once they are clear, click
+              <em>Import</em>, inspect the preview, click <em>Set Schedule</em>, and confirm the
+              success message and schedule.
             </li>
           </ol>
         </div>
       </details>
+      <section class="team-name-editor" aria-labelledby="team-editor-heading">
+        <div class="team-editor-heading">
+          <div><span class="section-label">TEAM NAME CORRECTIONS</span><h3 id="team-editor-heading">Match names to Event Hub</h3></div>
+          <button id="reset-all-team-names" class="team-reset-all" ${teamNameCorrections.size ? "" : "disabled"}>Reset all</button>
+        </div>
+        <p class="team-editor-note">Edit any team by number. Changes apply to every schedule row and are only kept for this loaded schedule.</p>
+        <div class="team-editor-list">${teams.map((team) => {
+          const edited = teamNameCorrections.has(team.teamNumber);
+          const correction = teamNameCorrections.get(team.teamNumber);
+          const teamName = correction === undefined ? team.sourceName : correction;
+          return `<div class="team-editor-row ${edited ? "is-edited" : ""}" data-team-number="${escapeHtml(team.teamNumber)}">
+            <label class="team-editor-number" for="team-name-${escapeHtml(team.teamNumber)}">Team ${escapeHtml(team.teamNumber)}</label>
+            <input id="team-name-${escapeHtml(team.teamNumber)}" class="team-name-input" data-team-number="${escapeHtml(team.teamNumber)}" type="text" value="${escapeHtml(teamName)}" aria-label="Team ${escapeHtml(team.teamNumber)} name">
+            <span class="team-edited-indicator">${edited ? "Edited" : "Source name"}</span>
+            <button class="team-reset-button" data-team-number="${escapeHtml(team.teamNumber)}" aria-label="Reset team ${escapeHtml(team.teamNumber)} name" ${edited ? "" : "disabled"}>Reset</button>
+          </div>`;
+        }).join("")}</div>
+      </section>
       <div class="table-wrap"><table><thead><tr>${CSV_HEADERS.map((header) => `<th>${escapeHtml(header)}</th>`).join("")}</tr></thead>
       <tbody>${tableRows || `<tr><td class="empty-state" colspan="8">No schedule records could be extracted.</td></tr>`}</tbody></table></div>
       <p class="match-note">PDF match labels follow the listed schedule order; XLSX match labels follow each team's start-time order.</p>
@@ -187,9 +245,11 @@ async function processFiles(files: File[]): Promise<void> {
     records = result.records;
     fileResults = result.files;
     customEventName = records[0]?.eventName ?? "";
+    teamNameCorrections = new Map();
   } catch (error) {
     records = [];
     customEventName = "";
+    teamNameCorrections = new Map();
     fileResults = [{
       fileName: "Upload",
       status: "error",
@@ -205,7 +265,7 @@ async function processFiles(files: File[]): Promise<void> {
 function exportCsv(): void {
   if (!records.length) return;
   const eventName = customEventName.trim() || records[0].eventName;
-  const content = buildCsv(records, eventName);
+  const content = buildCsv(records, eventName, teamNameCorrections);
   const url = URL.createObjectURL(new Blob(["\ufeff", content], { type: "text/csv;charset=utf-8" }));
   const link = document.createElement("a");
   link.href = url;
