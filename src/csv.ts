@@ -35,3 +35,12 @@ export function buildCsv(records: ScheduleRecord[], eventName?: string): string 
     ),
   ].join("\r\n");
 }
+
+export function csvFilename(eventName: string): string {
+  const safeName = eventName
+    .trim()
+    .replace(/[<>:"/\\|?*\u0000-\u001f\u007f]/g, "-")
+    .replace(/[. ]+$/g, "")
+    .replace(/(?:\.csv)+$/i, "");
+  return `${safeName || "fll-schedule"}.csv`;
+}
