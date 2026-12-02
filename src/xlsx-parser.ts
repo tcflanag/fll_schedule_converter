@@ -388,49 +388,6 @@ function readJudgingSessions(
   return records;
 }
 
-function readCeremonies(
-  rows: unknown[][],
-  metadata: EventMetadata,
-  sourceFile: string,
-): ScheduleRecord[] {
-  const startColumn = findHeader(rows, (header) => header === "start" || header.includes("starttime"));
-  const activityColumn = findHeader(rows, (header) => header === "activity");
-  if (!startColumn || !activityColumn) return [];
-
-  const endColumn = findHeader(rows, (header) => header === "end" || header.includes("endtime"));
-  const records: ScheduleRecord[] = [];
-  const addedTypes = new Set<string>();
-  const firstDataRow = Math.max(startColumn.rowIndex, activityColumn.rowIndex) + 1;
-  for (const row of rows.slice(firstDataRow)) {
-    const activity = String(row[activityColumn.columnIndex] ?? "").trim();
-    const normalized = activity.replace(/\s+/g, " ").toLowerCase();
-    const type =
-      normalized === "opening ceremony"
-        ? "Opening Ceremony"
-        : /^(?:award|awards|closing) ceremony$/.test(normalized)
-          ? "Closing Ceremony"
-          : "";
-    if (!type || addedTypes.has(type)) continue;
-
-    const start = toTime(row[startColumn.columnIndex]);
-    if (!start) continue;
-    const end = endColumn ? toTime(row[endColumn.columnIndex]) : undefined;
-    records.push({
-      eventName: metadata.eventName,
-      type,
-      date: metadata.date,
-      startTime: start.label,
-      endTime: end?.label ?? "",
-      location: "",
-      teamNumber: "",
-      teamName: "",
-      sourceFile,
-    });
-    addedTypes.add(type);
-  }
-  return records;
-}
-
 export function parseScheduleWorkbook(
   workbook: XLSX.WorkBook,
   sourceFile: string,
@@ -442,7 +399,6 @@ export function parseScheduleWorkbook(
   const teams = readTeamNames(teamRows);
   const matches = readMatches(gameRows, teams);
   const judgingSessions = readJudgingSessions(workbook, teams, metadata, sourceFile);
-  const ceremonies = readCeremonies(gameRows, metadata, sourceFile);
   const byTeam = new Map<string, MatchRow[]>();
   for (const match of matches) {
     const teamMatches = byTeam.get(match.teamNumber) ?? [];
@@ -477,6 +433,6 @@ export function parseScheduleWorkbook(
       teamNumber: match.teamNumber,
       teamName: teams.get(match.teamNumber)?.name ?? "",
       sourceFile,
-    })).concat(judgingSessions, ceremonies),
+    })).concat(judgingSessions),
   };
 }
