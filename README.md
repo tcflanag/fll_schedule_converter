@@ -1,6 +1,8 @@
 # ORTOP to FIRST® Event Hub Schedule Converter
 
-A browser-based tool for converting ORTOP team schedule PDFs (shared with competing teams) into CSV schedules that referees can import into the official FIRST® Event Hub platform. Files are processed locally in your browser and are not uploaded.
+A browser-based tool for converting ORTOP team schedule PDFs and XLSX workbooks into CSV schedules that referees can import into the official FIRST® Event Hub platform. Files are processed locally in your browser and are not uploaded.
+
+XLSX workbooks must contain `Game` and `Team Panel Assignments` worksheets, with team numbers, start/end times, and table assignments on `Game`, team numbers and names on `Team Panel Assignments`, and event date/location metadata in the workbook. Cached spreadsheet values are read as-is; formulas are not recalculated.
 
 ## Run locally
 
