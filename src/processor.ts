@@ -115,7 +115,7 @@ async function processXlsx(fileName: string, file: Blob): Promise<{
       status: {
         fileName,
         status: "parsed",
-        details: "Team robot-game schedule extracted.",
+        details: "Workbook schedule records extracted.",
         records: parsed.records.length,
       },
     };
