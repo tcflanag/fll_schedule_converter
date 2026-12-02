@@ -45,11 +45,11 @@ function render(): void {
         <div class="upload-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14v4.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V14"/></svg></div>
         <div class="upload-copy">
           <h2>${busy ? "Reading schedules…" : "Drop files to get started"}</h2>
-          <p>Upload a ZIP archive or select multiple PDFs</p>
+          <p>Upload a ZIP archive or select multiple PDF and XLSX schedules</p>
           <label class="choose-button" for="file-input">${busy ? "Processing…" : "Choose files"}</label>
-          <input id="file-input" type="file" accept=".pdf,.zip,application/pdf,application/zip" multiple ${busy ? "disabled" : ""}>
+          <input id="file-input" type="file" accept=".pdf,.xlsx,.zip,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/zip" multiple ${busy ? "disabled" : ""}>
         </div>
-        <span class="file-hint">PDF · ZIP</span>
+        <span class="file-hint">PDF · XLSX · ZIP</span>
       </section>
       <div class="privacy-note"><span class="lock">⌑</span> Files stay on this device. Nothing is uploaded to a server.</div>
       ${fileResults.length ? renderResults(errorCount, skippedCount, teamCount) : renderGuide()}
@@ -87,11 +87,11 @@ function renderGuide(): string {
     <section class="guide">
       <div class="guide-heading"><span class="section-label">HOW IT WORKS</span><span class="guide-line"></span></div>
       <div class="steps">
-        <article class="step"><span class="step-number">01</span><div><h3>Add schedules</h3><p>Choose a ZIP containing PDFs, or select individual PDF files together.</p></div></article>
+        <article class="step"><span class="step-number">01</span><div><h3>Add schedules</h3><p>Choose a ZIP containing PDFs or XLSX workbooks, or select individual files together.</p></div></article>
         <article class="step"><span class="step-number">02</span><div><h3>Check the results</h3><p>Review extracted team games and see which files need attention.</p></div></article>
         <article class="step"><span class="step-number">03</span><div><h3>Import into Event Hub</h3><p>Download the CSV and import it into FIRST® Event Hub so referees can find teams quickly.</p></div></article>
       </div>
-      <div class="format-note"><span class="format-icon">↳</span><span>Robot-game records only <i>·</i> PDF text extraction <i>·</i> Exact CSV column order</span></div>
+      <div class="format-note"><span class="format-icon">↳</span><span>Robot-game records only <i>·</i> PDF text and XLSX workbook extraction <i>·</i> Exact CSV column order</span></div>
     </section>`;
 }
 
@@ -124,7 +124,7 @@ function renderResults(errors: number, skipped: number, teams: number): string {
         <div class="stat"><strong>${records.length}</strong><span>schedule rows</span></div>
         <div class="stat"><strong>${teams}</strong><span>teams found</span></div>
         <div class="stat ${errors ? "has-warning" : ""}"><strong>${errors}</strong><span>files need review</span></div>
-        <div class="stat"><strong>${skipped}</strong><span>non-team PDFs skipped</span></div>
+        <div class="stat"><strong>${skipped}</strong><span>unsupported files skipped</span></div>
       </div>
       <div class="event-name-control">
         <label for="event-name-input">Event name for CSV</label>
@@ -133,7 +133,7 @@ function renderResults(errors: number, skipped: number, teams: number): string {
       </div>
       <div class="table-wrap"><table><thead><tr>${CSV_HEADERS.map((header) => `<th>${escapeHtml(header)}</th>`).join("")}</tr></thead>
       <tbody>${tableRows || `<tr><td class="empty-state" colspan="8">No schedule records could be extracted.</td></tr>`}</tbody></table></div>
-      <p class="match-note">Matches are labeled in the order listed in each team's schedule: Practice, Official 1, Official 2, and Official 3.</p>
+      <p class="match-note">PDF match labels follow the listed schedule order; XLSX match labels follow each team's start-time order.</p>
       <div class="file-report"><div class="file-report-heading"><h3>Files processed</h3><span>${fileResults.length} total</span></div>${fileRows}</div>
     </section>`;
 }
