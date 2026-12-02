@@ -91,7 +91,7 @@ function renderGuide(): string {
         <article class="step"><span class="step-number">02</span><div><h3>Check the results</h3><p>Review extracted team games and see which files need attention.</p></div></article>
         <article class="step"><span class="step-number">03</span><div><h3>Import into Event Hub</h3><p>Download the CSV and import it into FIRST® Event Hub so referees can find teams quickly.</p></div></article>
       </div>
-      <div class="format-note"><span class="format-icon">↳</span><span>Robot-game records only <i>·</i> PDF text and XLSX workbook extraction <i>·</i> Exact CSV column order</span></div>
+      <div class="format-note"><span class="format-icon">↳</span><span>PDF schedule rows and XLSX robot-game, judging, and ceremony rows <i>·</i> Exact CSV column order</span></div>
     </section>`;
 }
 

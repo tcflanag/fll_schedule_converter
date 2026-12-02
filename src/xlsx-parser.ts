@@ -10,6 +10,11 @@ type MatchRow = {
   startMinutes: number;
 };
 
+type TeamInfo = {
+  name: string;
+  panel: string;
+};
+
 const TEAM_NUMBER_HEADERS = new Set(["team", "teamnumber", "teamno", "teamid"]);
 const TEAM_NAME_HEADERS = new Set(["teamname", "name"]);
 const LOCATION_LABELS = new Set([
@@ -126,6 +131,12 @@ function toTable(value: unknown): string {
   return match ? `Table ${match[1]}` : "";
 }
 
+function toPanel(value: string): string {
+  const panel = value.trim();
+  if (!panel) return "";
+  return /^panel\b/i.test(panel) ? panel : `Panel ${panel}`;
+}
+
 function adjacentValue(rows: unknown[][], row: number, column: number): unknown {
   return rows[row]?.[column + 1] ?? rows[row + 1]?.[column];
 }
@@ -184,7 +195,7 @@ function findMetadata(workbook: XLSX.WorkBook): EventMetadata {
   };
 }
 
-function readTeamNames(rows: unknown[][]): Map<string, string> {
+function readTeamNames(rows: unknown[][]): Map<string, TeamInfo> {
   const numberColumn = findRequiredHeader(rows, "team number", (header) =>
     TEAM_NUMBER_HEADERS.has(header),
   );
@@ -192,12 +203,18 @@ function readTeamNames(rows: unknown[][]): Map<string, string> {
   if (!nameColumn) {
     throw new Error('The "Team Panel Assignments" worksheet is missing a "Team Name" column.');
   }
+  const panelColumn = findHeader(rows, (header) => header === "panel" || header === "judgingpanel");
 
-  const teams = new Map<string, string>();
+  const teams = new Map<string, TeamInfo>();
   for (const row of rows.slice(Math.max(numberColumn.rowIndex, nameColumn.rowIndex) + 1)) {
     const teamNumber = toTeamNumber(row[numberColumn.columnIndex]);
     const teamName = String(row[nameColumn.columnIndex] ?? "").trim();
-    if (teamNumber && teamName) teams.set(teamNumber, teamName);
+    if (teamNumber && teamName) {
+      teams.set(teamNumber, {
+        name: teamName,
+        panel: panelColumn ? String(row[panelColumn.columnIndex] ?? "").trim() : "",
+      });
+    }
   }
   if (!teams.size) {
     throw new Error('The "Team Panel Assignments" worksheet contains no team numbers and names.');
@@ -205,7 +222,7 @@ function readTeamNames(rows: unknown[][]): Map<string, string> {
   return teams;
 }
 
-function readMatches(rows: unknown[][], teams: Map<string, string>): MatchRow[] {
+function readMatches(rows: unknown[][], teams: Map<string, TeamInfo>): MatchRow[] {
   const startColumn = findHeader(rows, (header) => header === "start" || header.includes("starttime"));
   const endColumn = findHeader(rows, (header) => header === "end" || header.includes("endtime"));
   if (!startColumn || !endColumn) {
@@ -303,6 +320,117 @@ function readMatches(rows: unknown[][], teams: Map<string, string>): MatchRow[] 
   return matches;
 }
 
+function readJudgingSessions(
+  workbook: XLSX.WorkBook,
+  teams: Map<string, TeamInfo>,
+  metadata: EventMetadata,
+  sourceFile: string,
+): ScheduleRecord[] {
+  const records: ScheduleRecord[] = [];
+  const seenTeams = new Set<string>();
+
+  for (const sheetName of workbook.SheetNames) {
+    const sheet = workbook.Sheets[sheetName];
+    if (!sheet) continue;
+    const rows = XLSX.utils.sheet_to_json(sheet, {
+      header: 1,
+      raw: true,
+      defval: null,
+      blankrows: false,
+    }) as unknown[][];
+    const startColumn = findHeader(rows, (header) => header === "start" || header.includes("starttime"));
+    const activityColumn = findHeader(rows, (header) => header === "activity");
+    if (!startColumn || !activityColumn) continue;
+
+    const endColumn = findHeader(rows, (header) => header === "end" || header.includes("endtime"));
+    const teamHeader = findHeader(rows, (header) => header === "team");
+    const teamNumber =
+      teamHeader &&
+      rows[teamHeader.rowIndex]
+        .slice(teamHeader.columnIndex + 1)
+        .map(toTeamNumber)
+        .find(Boolean);
+    const resolvedTeamNumber =
+      teamNumber ||
+      (teams.has(sheetName) ? sheetName : "");
+    if (!resolvedTeamNumber) continue;
+
+    const team = teams.get(resolvedTeamNumber);
+    const firstDataRow = Math.max(startColumn.rowIndex, activityColumn.rowIndex) + 1;
+    for (const row of rows.slice(firstDataRow)) {
+      if (!/^judging session\b/i.test(String(row[activityColumn.columnIndex] ?? "").trim())) {
+        continue;
+      }
+      if (seenTeams.has(resolvedTeamNumber)) continue;
+      if (!team) {
+        throw new Error(
+          `Team ${resolvedTeamNumber} in the "${sheetName}" worksheet has no name in Team Panel Assignments.`,
+        );
+      }
+
+      const start = toTime(row[startColumn.columnIndex]);
+      if (!start) continue;
+      const end = endColumn ? toTime(row[endColumn.columnIndex]) : undefined;
+      records.push({
+        eventName: metadata.eventName,
+        type: "Judging Session",
+        date: metadata.date,
+        startTime: start.label,
+        endTime: end?.label ?? "",
+        location: toPanel(team.panel),
+        teamNumber: resolvedTeamNumber,
+        teamName: team.name,
+        sourceFile,
+      });
+      seenTeams.add(resolvedTeamNumber);
+    }
+  }
+  return records;
+}
+
+function readCeremonies(
+  rows: unknown[][],
+  metadata: EventMetadata,
+  sourceFile: string,
+): ScheduleRecord[] {
+  const startColumn = findHeader(rows, (header) => header === "start" || header.includes("starttime"));
+  const activityColumn = findHeader(rows, (header) => header === "activity");
+  if (!startColumn || !activityColumn) return [];
+
+  const endColumn = findHeader(rows, (header) => header === "end" || header.includes("endtime"));
+  const records: ScheduleRecord[] = [];
+  const addedTypes = new Set<string>();
+  const firstDataRow = Math.max(startColumn.rowIndex, activityColumn.rowIndex) + 1;
+  for (const row of rows.slice(firstDataRow)) {
+    const activity = String(row[activityColumn.columnIndex] ?? "").trim();
+    const normalized = activity.replace(/\s+/g, " ").toLowerCase();
+    const type =
+      normalized === "opening ceremony"
+        ? "Opening Ceremony"
+        : /^(?:award|awards|closing) ceremony$/.test(normalized)
+          ? "Closing Ceremony"
+          : "";
+    if (!type || addedTypes.has(type)) continue;
+
+    const start = toTime(row[startColumn.columnIndex]);
+    if (!start) continue;
+    const end = endColumn ? toTime(row[endColumn.columnIndex]) : undefined;
+    records.push({
+      eventName: metadata.eventName,
+      type,
+      date: metadata.date,
+      startTime: start.label,
+      endTime: end?.label ?? "",
+      location: "",
+      teamNumber: "",
+      teamName: "",
+      sourceFile,
+    });
+    addedTypes.add(type);
+  }
+  return records;
+}
+
 export function parseScheduleWorkbook(
   workbook: XLSX.WorkBook,
   sourceFile: string,
@@ -313,6 +441,8 @@ export function parseScheduleWorkbook(
   const metadata = findMetadata(workbook);
   const teams = readTeamNames(teamRows);
   const matches = readMatches(gameRows, teams);
+  const judgingSessions = readJudgingSessions(workbook, teams, metadata, sourceFile);
+  const ceremonies = readCeremonies(gameRows, metadata, sourceFile);
   const byTeam = new Map<string, MatchRow[]>();
   for (const match of matches) {
     const teamMatches = byTeam.get(match.teamNumber) ?? [];
@@ -345,8 +475,8 @@ export function parseScheduleWorkbook(
       endTime: match.endTime,
       location: match.location,
       teamNumber: match.teamNumber,
-      teamName: teams.get(match.teamNumber) ?? "",
+      teamName: teams.get(match.teamNumber)?.name ?? "",
       sourceFile,
-    })),
+    })).concat(judgingSessions, ceremonies),
   };
 }

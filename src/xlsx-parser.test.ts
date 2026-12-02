@@ -56,23 +56,35 @@ function roseburgWorkbook(): XLSX.WorkBook {
   return workbook;
 }
 
+function suppliedRoseburgWorkbook(): XLSX.WorkBook {
+  return XLSX.read(
+    readFileSync(fileURLToPath(new URL("./fixtures/roseburg-2026-27.xlsx", import.meta.url))),
+    { type: "buffer", cellDates: false },
+  );
+}
+
 describe("parseScheduleWorkbook", () => {
   it("extracts the supplied Roseburg workbook fixture", () => {
-    const workbook = XLSX.read(
-      readFileSync(fileURLToPath(new URL("./fixtures/roseburg-2026-27.xlsx", import.meta.url))),
-      { type: "buffer", cellDates: false },
-    );
+    const workbook = suppliedRoseburgWorkbook();
     const result = parseScheduleWorkbook(workbook, "roseburg-2026-27.xlsx");
+    const matchRecords = result.records.filter(
+      (record) => record.teamNumber !== "" && record.type !== "Judging Session",
+    );
     const fossilizedMatches = result.records.filter((record) => record.teamNumber === "26706");
+    const judgingSessions = result.records.filter((record) => record.type === "Judging Session");
+    const ceremonies = result.records.filter((record) =>
+      ["Opening Ceremony", "Closing Ceremony"].includes(record.type),
+    );
 
     expect(result.metadata).toEqual({
       eventName: "FIRST LEGO League Qualifying Tournament - Roseburg",
       date: "12/05/2026",
     });
-    expect(new Set(result.records.map((record) => record.teamNumber)).size).toBe(9);
-    expect(result.records).toHaveLength(36);
-    for (const teamNumber of new Set(result.records.map((record) => record.teamNumber))) {
-      expect(result.records.filter((record) => record.teamNumber === teamNumber)).toHaveLength(4);
+    expect(new Set(matchRecords.map((record) => record.teamNumber)).size).toBe(9);
+    expect(result.records).toHaveLength(47);
+    expect(matchRecords).toHaveLength(36);
+    for (const teamNumber of new Set(matchRecords.map((record) => record.teamNumber))) {
+      expect(matchRecords.filter((record) => record.teamNumber === teamNumber)).toHaveLength(4);
     }
     expect(fossilizedMatches[0]).toMatchObject({
       type: "Practice Match",
@@ -81,6 +93,60 @@ describe("parseScheduleWorkbook", () => {
       location: "Table 1",
       teamName: "Fossilized",
     });
+    expect(judgingSessions).toHaveLength(9);
+    expect(new Set(judgingSessions.map((record) => record.teamNumber)).size).toBe(9);
+    expect(judgingSessions.find((record) => record.teamNumber === "26706")).toMatchObject({
+      startTime: "10:15 AM",
+      endTime: "10:45 AM",
+      location: "Panel A",
+      teamName: "Fossilized",
+    });
+    expect(ceremonies).toHaveLength(2);
+    expect(ceremonies).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          type: "Opening Ceremony",
+          startTime: "9:00 AM",
+          endTime: "",
+          teamNumber: "",
+          teamName: "",
+        }),
+        expect.objectContaining({
+          type: "Closing Ceremony",
+          startTime: "3:00 PM",
+          endTime: "",
+          teamNumber: "",
+          teamName: "",
+        }),
+      ]),
+    );
+  });
+
+  it("reads ceremony times from workbook cells instead of fixed schedule times", () => {
+    const workbook = suppliedRoseburgWorkbook();
+    workbook.Sheets.Game.A12 = { t: "n", v: 0.4 };
+    workbook.Sheets.Game.A40 = { t: "n", v: 0.75 };
+
+    const result = parseScheduleWorkbook(workbook, "roseburg.xlsx");
+
+    expect(result.records.find((record) => record.type === "Opening Ceremony")?.startTime).toBe(
+      "9:36 AM",
+    );
+    expect(result.records.find((record) => record.type === "Closing Ceremony")?.startTime).toBe(
+      "6:00 PM",
+    );
+  });
+
+  it("omits ceremony rows when the workbook has no ceremony time", () => {
+    const workbook = suppliedRoseburgWorkbook();
+    delete workbook.Sheets.Game.A12;
+    delete workbook.Sheets.Game.A40;
+
+    const result = parseScheduleWorkbook(workbook, "roseburg.xlsx");
+
+    expect(result.records.some((record) => record.type === "Opening Ceremony")).toBe(false);
+    expect(result.records.some((record) => record.type === "Closing Ceremony")).toBe(false);
+    expect(result.records).toHaveLength(45);
   });
 
   it("extracts the Roseburg workbook shape, cached assignments, team names, and metadata", () => {
