@@ -2,7 +2,7 @@
 
 A browser-based tool for converting ORTOP team schedule PDFs and XLSX workbooks into CSV schedules that referees can import into the official FIRST® Event Hub platform. Files are processed locally in your browser and are not uploaded.
 
-XLSX workbooks must contain `Game` and `Team Panel Assignments` worksheets, with team numbers, start/end times, and table assignments on `Game`, team numbers and names on `Team Panel Assignments`, and event date/location metadata in the workbook. Judging sessions are read from team schedule worksheets, using each team's panel assignment as the room/location. Opening Ceremony and Award Ceremony rows are included when their times are present in `Game`; Award Ceremony is exported as Closing Ceremony. Cached spreadsheet values are read as-is; formulas are not recalculated. PDF exports continue to include only rows extracted from the PDF.
+XLSX workbooks must contain `Game` and `Team Panel Assignments` worksheets, with team numbers, start/end times, and table assignments on `Game`, team numbers and names on `Team Panel Assignments`, and event date/location metadata in the workbook. Judging sessions are read from team schedule worksheets, using each team's panel assignment as the room/location. Ceremony rows are not exported because the workbook does not provide their ending times. Cached spreadsheet values are read as-is; formulas are not recalculated. PDF exports continue to include only rows extracted from the PDF.
 
 ## Run locally
 
