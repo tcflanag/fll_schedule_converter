@@ -134,6 +134,12 @@ function renderResults(errors: number, skipped: number, teams: number): string {
       <details class="import-help">
         <summary>How to import this schedule into FIRST® Event Hub</summary>
         <div class="import-help-content">
+          <p class="import-help-prerequisite">
+            <strong>Before you begin:</strong> You must be an <em>Event Admin</em> for this event.
+            Without that role, Event Hub does not show the schedule controls. If you cannot see
+            <em>Schedule</em> or <em>Custom Schedule</em>, verify your role or ask an event
+            administrator to grant you Event Admin access.
+          </p>
           <ol>
             <li>
               <strong>Open the import screen.</strong>
