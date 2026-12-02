@@ -1,4 +1,5 @@
 import { CSV_HEADERS, type ScheduleRecord } from "./types";
+import { resolveTeamNames, type TeamNameCorrectionMap } from "./team-names";
 
 const COLUMNS: Array<keyof ScheduleRecord> = [
   "eventName",
@@ -22,8 +23,12 @@ function timeToMinutes(time: string): number {
   return hour * 60 + Number(match[2]) + (match[3].toUpperCase() === "PM" ? 720 : 0);
 }
 
-export function buildCsv(records: ScheduleRecord[], eventName?: string): string {
-  const sortedRecords = [...records].sort(
+export function buildCsv(
+  records: ScheduleRecord[],
+  eventName?: string,
+  teamNameCorrections: TeamNameCorrectionMap = new Map(),
+): string {
+  const sortedRecords = resolveTeamNames(records, teamNameCorrections).sort(
     (a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime),
   );
   return [
