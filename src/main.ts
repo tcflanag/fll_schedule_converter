@@ -1,5 +1,5 @@
 import { extractFiles } from "./processor";
-import { buildCsv } from "./csv";
+import { buildCsv, csvFilename } from "./csv";
 import { CSV_HEADERS, type FileResult, type ScheduleRecord } from "./types";
 import "./style.css";
 
@@ -163,11 +163,12 @@ async function processFiles(files: File[]): Promise<void> {
 
 function exportCsv(): void {
   if (!records.length) return;
-  const content = buildCsv(records, customEventName.trim() || records[0].eventName);
+  const eventName = customEventName.trim() || records[0].eventName;
+  const content = buildCsv(records, eventName);
   const url = URL.createObjectURL(new Blob(["\ufeff", content], { type: "text/csv;charset=utf-8" }));
   const link = document.createElement("a");
   link.href = url;
-  link.download = "fll-schedule.csv";
+  link.download = csvFilename(eventName);
   link.click();
   URL.revokeObjectURL(url);
 }
