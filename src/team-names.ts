@@ -7,6 +7,10 @@ export type TeamNameOption = {
   sourceName: string;
 };
 
+export function formatTeamCount(teams: readonly TeamNameOption[]): string {
+  return String(teams.length);
+}
+
 export function getTeamNameOptions(records: ScheduleRecord[]): TeamNameOption[] {
   const teams = new Map<string, string>();
   for (const record of records) {

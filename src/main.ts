@@ -1,7 +1,7 @@
 import { extractFiles } from "./processor";
 import { buildCsv, csvFilename } from "./csv";
 import { CSV_HEADERS, type FileResult, type ScheduleRecord } from "./types";
-import { getTeamNameOptions, resolveTeamName, type TeamNameOption } from "./team-names";
+import { formatTeamCount, getTeamNameOptions, resolveTeamName, type TeamNameOption } from "./team-names";
 import "./style.css";
 
 const app = document.querySelector<HTMLDivElement>("#app");
@@ -162,7 +162,7 @@ function renderResults(errors: number, skipped: number, teams: TeamNameOption[])
         <button id="export-button" class="export-button" ${records.length ? "" : "disabled"}><span>↓</span> Export CSV</button></div>
       <div class="stats">
         <div class="stat"><strong>${records.length}</strong><span>schedule rows</span></div>
-        <div class="stat"><strong>${teams}</strong><span>teams found</span></div>
+        <div class="stat"><strong>${formatTeamCount(teams)}</strong><span>teams found</span></div>
         <div class="stat ${errors ? "has-warning" : ""}"><strong>${errors}</strong><span>files need review</span></div>
         <div class="stat"><strong>${skipped}</strong><span>unsupported files skipped</span></div>
       </div>

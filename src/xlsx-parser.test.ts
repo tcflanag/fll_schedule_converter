@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import * as XLSX from "xlsx";
 import { describe, expect, it } from "vitest";
 import { parseScheduleWorkbook } from "./xlsx-parser";
+import { formatTeamCount, getTeamNameOptions } from "./team-names";
 
 function roseburgWorkbook(): XLSX.WorkBook {
   const teams = [
@@ -118,8 +119,13 @@ describe("parseScheduleWorkbook", () => {
 
   it("extracts the Roseburg workbook shape, cached assignments, team names, and metadata", () => {
     const result = parseScheduleWorkbook(roseburgWorkbook(), "roseburg.xlsx");
+    const teamOptions = getTeamNameOptions(result.records);
     const firstTeam = result.records.filter((record) => record.teamNumber === "26706");
 
+    expect(teamOptions).toHaveLength(9);
+    expect(formatTeamCount(teamOptions)).toBe("9");
+    expect(teamOptions.map(({ sourceName }) => sourceName)).toContain("Fossilized");
+    expect(teamOptions.map(({ sourceName }) => sourceName)).not.toContain("[object Object]");
     expect(result.metadata).toEqual({
       eventName: "FIRST LEGO League Qualifying Tournament - Roseburg",
       date: "12/05/2026",
