@@ -131,6 +131,41 @@ function renderResults(errors: number, skipped: number, teams: number): string {
         <input id="event-name-input" type="text" value="${escapeHtml(customEventName)}" placeholder="Enter an event name">
         <span>Applied to every exported row</span>
       </div>
+      <details class="import-help">
+        <summary>How to import this schedule into FIRST® Event Hub</summary>
+        <div class="import-help-content">
+          <ol>
+            <li>
+              <strong>Open the import screen.</strong>
+              In Event Hub, open the correct event, set <em>View as Admin</em>, then go to
+              <em>Schedule</em> → <em>Custom Schedule</em> → <em>Import Schedule</em>.
+              Note the exact event name shown at the top of the import screen. Event Hub names
+              are sometimes abbreviated compared with ORTOP schedules or other documents.
+            </li>
+            <li>
+              <strong>Match the event name.</strong>
+              If Event Hub reports an invalid event name, copy its exact header text into
+              <em>Event name for CSV</em>, export the CSV again, then use <em>Change File</em>
+              in Event Hub to select the new CSV.
+              <span class="import-help-warning">Renaming the downloaded file does not change the event name stored inside the CSV.</span>
+            </li>
+            <li>
+              <strong>Correct team names if needed.</strong>
+              If Event Hub reports an invalid team name, the source schedule may be out of date.
+              In a spreadsheet editor, find each affected team by team number and change its
+              <em>Team Name</em> cells on every row—including practice and all official matches—
+              to the exact spelling shown in Event Hub. Save or download as CSV (not XLSX), then
+              use <em>Change File</em> to select the edited CSV.
+            </li>
+            <li>
+              <strong>Finish the import.</strong>
+              Do not click <em>Import</em> while red validation errors remain. Once they are clear,
+              click <em>Import</em>, inspect the preview, click <em>Set Schedule</em>, and confirm
+              the success message and schedule.
+            </li>
+          </ol>
+        </div>
+      </details>
       <div class="table-wrap"><table><thead><tr>${CSV_HEADERS.map((header) => `<th>${escapeHtml(header)}</th>`).join("")}</tr></thead>
       <tbody>${tableRows || `<tr><td class="empty-state" colspan="8">No schedule records could be extracted.</td></tr>`}</tbody></table></div>
       <p class="match-note">PDF match labels follow the listed schedule order; XLSX match labels follow each team's start-time order.</p>
