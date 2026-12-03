@@ -147,6 +147,32 @@ describe("parseScheduleWorkbook", () => {
     ]);
   });
 
+  it("keeps team numbers and schedule rows when a team name is blank", () => {
+    const workbook = roseburgWorkbook();
+    workbook.Sheets["Team Panel Assignments"] = XLSX.utils.aoa_to_sheet([
+      ["Team Number", "Team Name", "Panel"],
+      [26706, "Fossilized", "A"],
+      [26707, null, "B"],
+      [26708, "Team 26708", "A"],
+      [26709, "Team 26709", "B"],
+      [26710, "Team 26710", "A"],
+      [26711, "Team 26711", "B"],
+      [26712, "Team 26712", "A"],
+      [26713, "Team 26713", "B"],
+      [26714, "Team 26714", "A"],
+    ]);
+
+    const result = parseScheduleWorkbook(workbook, "blank-name.xlsx");
+    const blankNameTeam = result.records.filter((record) => record.teamNumber === "26707");
+
+    expect(blankNameTeam).not.toHaveLength(0);
+    expect(blankNameTeam[0]).toMatchObject({
+      teamNumber: "26707",
+      teamName: "",
+    });
+    expect(new Set(result.records.map((record) => record.teamNumber)).has("26707")).toBe(true);
+  });
+
   it("reports missing required worksheets and metadata instead of returning empty results", () => {
     const missingSheet = XLSX.utils.book_new();
     expect(() => parseScheduleWorkbook(missingSheet, "missing.xlsx")).toThrow(
