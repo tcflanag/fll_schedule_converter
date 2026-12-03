@@ -209,7 +209,7 @@ function readTeamNames(rows: unknown[][]): Map<string, TeamInfo> {
   for (const row of rows.slice(Math.max(numberColumn.rowIndex, nameColumn.rowIndex) + 1)) {
     const teamNumber = toTeamNumber(row[numberColumn.columnIndex]);
     const teamName = String(row[nameColumn.columnIndex] ?? "").trim();
-    if (teamNumber && teamName) {
+    if (teamNumber) {
       teams.set(teamNumber, {
         name: teamName,
         panel: panelColumn ? String(row[panelColumn.columnIndex] ?? "").trim() : "",
@@ -217,7 +217,7 @@ function readTeamNames(rows: unknown[][]): Map<string, TeamInfo> {
     }
   }
   if (!teams.size) {
-    throw new Error('The "Team Panel Assignments" worksheet contains no team numbers and names.');
+    throw new Error('The "Team Panel Assignments" worksheet contains no team numbers.');
   }
   return teams;
 }
